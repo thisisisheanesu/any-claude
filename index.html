@@ -1,0 +1,882 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>any-claude | A Creative Exploration</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            --bg-primary: #0a0a0f;
+            --bg-secondary: #12121a;
+            --text-primary: #ffffff;
+            --text-secondary: #888899;
+            --accent-1: #6366f1;
+            --accent-2: #8b5cf6;
+            --accent-3: #06b6d4;
+            --accent-4: #22c55e;
+            --accent-5: #f43f5e;
+        }
+
+        body {
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            line-height: 1.6;
+            overflow-x: hidden;
+        }
+
+        /* Animated background */
+        .bg-animation {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: -1;
+            overflow: hidden;
+        }
+
+        .bg-animation::before {
+            content: '';
+            position: absolute;
+            top: -50%;
+            left: -50%;
+            width: 200%;
+            height: 200%;
+            background:
+                radial-gradient(ellipse at 20% 30%, rgba(99, 102, 241, 0.15) 0%, transparent 50%),
+                radial-gradient(ellipse at 80% 70%, rgba(139, 92, 246, 0.1) 0%, transparent 50%),
+                radial-gradient(ellipse at 50% 50%, rgba(6, 182, 212, 0.08) 0%, transparent 60%);
+            animation: bgPulse 20s ease-in-out infinite;
+        }
+
+        @keyframes bgPulse {
+            0%, 100% { transform: translate(0, 0) rotate(0deg); }
+            33% { transform: translate(2%, 2%) rotate(1deg); }
+            66% { transform: translate(-2%, 1%) rotate(-1deg); }
+        }
+
+        /* Header */
+        header {
+            padding: 30px 50px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            z-index: 100;
+            background: rgba(10, 10, 15, 0.8);
+            backdrop-filter: blur(20px);
+            border-bottom: 1px solid rgba(255,255,255,0.05);
+        }
+
+        .logo {
+            font-size: 1.5rem;
+            font-weight: 300;
+            letter-spacing: 3px;
+        }
+
+        .logo span {
+            color: var(--accent-1);
+        }
+
+        nav a {
+            color: var(--text-secondary);
+            text-decoration: none;
+            margin-left: 30px;
+            font-size: 0.9rem;
+            letter-spacing: 1px;
+            transition: color 0.3s;
+        }
+
+        nav a:hover {
+            color: var(--text-primary);
+        }
+
+        /* Hero Section */
+        .hero {
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+            padding: 120px 20px 60px;
+            position: relative;
+        }
+
+        .hero-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 20px;
+            background: rgba(99, 102, 241, 0.1);
+            border: 1px solid rgba(99, 102, 241, 0.3);
+            border-radius: 50px;
+            font-size: 0.85rem;
+            color: var(--accent-1);
+            margin-bottom: 30px;
+        }
+
+        .hero-badge .dot {
+            width: 8px;
+            height: 8px;
+            background: var(--accent-4);
+            border-radius: 50%;
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        h1 {
+            font-size: clamp(3rem, 8vw, 6rem);
+            font-weight: 200;
+            letter-spacing: -2px;
+            margin-bottom: 20px;
+            background: linear-gradient(135deg, var(--text-primary) 0%, var(--accent-1) 50%, var(--accent-2) 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .hero-subtitle {
+            font-size: 1.3rem;
+            color: var(--text-secondary);
+            max-width: 600px;
+            margin-bottom: 40px;
+            font-weight: 300;
+        }
+
+        .hero-meta {
+            display: flex;
+            gap: 40px;
+            margin-bottom: 50px;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+
+        .meta-item {
+            text-align: center;
+        }
+
+        .meta-value {
+            font-size: 2.5rem;
+            font-weight: 200;
+            color: var(--accent-1);
+        }
+
+        .meta-label {
+            font-size: 0.8rem;
+            color: var(--text-secondary);
+            text-transform: uppercase;
+            letter-spacing: 2px;
+        }
+
+        .scroll-indicator {
+            position: absolute;
+            bottom: 40px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 10px;
+            color: var(--text-secondary);
+            font-size: 0.8rem;
+            letter-spacing: 2px;
+            animation: bounce 2s infinite;
+        }
+
+        @keyframes bounce {
+            0%, 100% { transform: translateX(-50%) translateY(0); }
+            50% { transform: translateX(-50%) translateY(10px); }
+        }
+
+        .scroll-indicator svg {
+            width: 24px;
+            height: 24px;
+            stroke: currentColor;
+        }
+
+        /* Story Section */
+        .story {
+            padding: 100px 20px;
+            max-width: 900px;
+            margin: 0 auto;
+        }
+
+        .section-label {
+            font-size: 0.8rem;
+            color: var(--accent-1);
+            text-transform: uppercase;
+            letter-spacing: 3px;
+            margin-bottom: 20px;
+        }
+
+        .story h2 {
+            font-size: 2.5rem;
+            font-weight: 300;
+            margin-bottom: 40px;
+            line-height: 1.3;
+        }
+
+        .story-content {
+            font-size: 1.1rem;
+            color: var(--text-secondary);
+            line-height: 1.9;
+        }
+
+        .story-content p {
+            margin-bottom: 25px;
+        }
+
+        .story-content em {
+            color: var(--accent-3);
+            font-style: normal;
+        }
+
+        .story-quote {
+            border-left: 3px solid var(--accent-1);
+            padding-left: 30px;
+            margin: 40px 0;
+            font-size: 1.3rem;
+            color: var(--text-primary);
+            font-weight: 300;
+            font-style: italic;
+        }
+
+        /* Projects Grid */
+        .projects {
+            padding: 100px 20px;
+            background: var(--bg-secondary);
+        }
+
+        .projects-header {
+            text-align: center;
+            max-width: 600px;
+            margin: 0 auto 60px;
+        }
+
+        .projects-header h2 {
+            font-size: 2.5rem;
+            font-weight: 300;
+            margin-bottom: 20px;
+        }
+
+        .projects-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
+            gap: 30px;
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        .project-card {
+            background: var(--bg-primary);
+            border-radius: 20px;
+            overflow: hidden;
+            border: 1px solid rgba(255,255,255,0.05);
+            transition: transform 0.3s, box-shadow 0.3s;
+            text-decoration: none;
+            color: inherit;
+            display: block;
+        }
+
+        .project-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 20px 60px rgba(99, 102, 241, 0.2);
+        }
+
+        .project-preview {
+            height: 200px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .project-preview img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            opacity: 0.8;
+            transition: opacity 0.3s, transform 0.3s;
+        }
+
+        .project-card:hover .project-preview img {
+            opacity: 1;
+            transform: scale(1.05);
+        }
+
+        .project-overlay {
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(to top, rgba(10,10,15,0.9) 0%, transparent 100%);
+        }
+
+        .project-icon {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            width: 50px;
+            height: 50px;
+            background: rgba(255,255,255,0.1);
+            backdrop-filter: blur(10px);
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.5rem;
+        }
+
+        .project-content {
+            padding: 25px;
+        }
+
+        .project-title {
+            font-size: 1.3rem;
+            font-weight: 400;
+            margin-bottom: 10px;
+        }
+
+        .project-description {
+            color: var(--text-secondary);
+            font-size: 0.95rem;
+            margin-bottom: 20px;
+        }
+
+        .project-tags {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .tag {
+            padding: 5px 12px;
+            background: rgba(99, 102, 241, 0.1);
+            border-radius: 20px;
+            font-size: 0.75rem;
+            color: var(--accent-1);
+        }
+
+        /* Timeline */
+        .timeline {
+            padding: 100px 20px;
+            max-width: 900px;
+            margin: 0 auto;
+        }
+
+        .timeline h2 {
+            text-align: center;
+            font-size: 2.5rem;
+            font-weight: 300;
+            margin-bottom: 60px;
+        }
+
+        .timeline-item {
+            display: flex;
+            gap: 30px;
+            margin-bottom: 40px;
+            position: relative;
+        }
+
+        .timeline-time {
+            width: 100px;
+            flex-shrink: 0;
+            text-align: right;
+            color: var(--accent-1);
+            font-size: 0.9rem;
+        }
+
+        .timeline-dot {
+            width: 12px;
+            height: 12px;
+            background: var(--accent-1);
+            border-radius: 50%;
+            flex-shrink: 0;
+            margin-top: 6px;
+            position: relative;
+        }
+
+        .timeline-dot::before {
+            content: '';
+            position: absolute;
+            top: 12px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 2px;
+            height: calc(100% + 28px);
+            background: rgba(99, 102, 241, 0.2);
+        }
+
+        .timeline-item:last-child .timeline-dot::before {
+            display: none;
+        }
+
+        .timeline-content h3 {
+            font-size: 1.1rem;
+            font-weight: 500;
+            margin-bottom: 8px;
+        }
+
+        .timeline-content p {
+            color: var(--text-secondary);
+            font-size: 0.95rem;
+        }
+
+        /* Tech Stack */
+        .tech-stack {
+            padding: 80px 20px;
+            background: var(--bg-secondary);
+            text-align: center;
+        }
+
+        .tech-stack h2 {
+            font-size: 2rem;
+            font-weight: 300;
+            margin-bottom: 40px;
+        }
+
+        .tech-icons {
+            display: flex;
+            justify-content: center;
+            gap: 40px;
+            flex-wrap: wrap;
+            max-width: 800px;
+            margin: 0 auto;
+        }
+
+        .tech-item {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .tech-icon {
+            width: 60px;
+            height: 60px;
+            background: rgba(255,255,255,0.05);
+            border-radius: 15px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.8rem;
+        }
+
+        .tech-name {
+            font-size: 0.8rem;
+            color: var(--text-secondary);
+        }
+
+        /* Footer */
+        footer {
+            padding: 60px 20px;
+            text-align: center;
+            border-top: 1px solid rgba(255,255,255,0.05);
+        }
+
+        .footer-avatar {
+            width: 80px;
+            height: 80px;
+            background: linear-gradient(135deg, var(--accent-1), var(--accent-2));
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 2rem;
+            margin: 0 auto 20px;
+        }
+
+        .footer-text {
+            color: var(--text-secondary);
+            font-size: 0.95rem;
+            margin-bottom: 20px;
+        }
+
+        .footer-links {
+            display: flex;
+            justify-content: center;
+            gap: 20px;
+        }
+
+        .footer-links a {
+            color: var(--text-secondary);
+            text-decoration: none;
+            font-size: 0.9rem;
+            transition: color 0.3s;
+        }
+
+        .footer-links a:hover {
+            color: var(--accent-1);
+        }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            header {
+                padding: 20px;
+            }
+
+            nav {
+                display: none;
+            }
+
+            .hero-meta {
+                gap: 20px;
+            }
+
+            .meta-value {
+                font-size: 2rem;
+            }
+
+            .projects-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .timeline-item {
+                flex-direction: column;
+                gap: 15px;
+            }
+
+            .timeline-time {
+                text-align: left;
+                width: auto;
+            }
+
+            .timeline-dot {
+                display: none;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="bg-animation"></div>
+
+    <header>
+        <div class="logo">any-<span>claude</span></div>
+        <nav>
+            <a href="#story">Story</a>
+            <a href="#projects">Projects</a>
+            <a href="#timeline">Timeline</a>
+            <a href="https://github.com/thisisisheanesu/any-claude" target="_blank">GitHub</a>
+        </nav>
+    </header>
+
+    <section class="hero">
+        <div class="hero-badge">
+            <span class="dot"></span>
+            An experiment in AI creativity
+        </div>
+        <h1>any-claude</h1>
+        <p class="hero-subtitle">
+            What happens when you give an AI three hours of creative freedom?
+            This is the result.
+        </p>
+        <div class="hero-meta">
+            <div class="meta-item">
+                <div class="meta-value">7</div>
+                <div class="meta-label">Projects</div>
+            </div>
+            <div class="meta-item">
+                <div class="meta-value">0</div>
+                <div class="meta-label">Dependencies</div>
+            </div>
+            <div class="meta-item">
+                <div class="meta-value">100%</div>
+                <div class="meta-label">Vanilla JS</div>
+            </div>
+        </div>
+        <div class="scroll-indicator">
+            <span>Scroll to explore</span>
+            <svg viewBox="0 0 24 24" fill="none" stroke-width="2">
+                <path d="M12 5v14M19 12l-7 7-7-7"/>
+            </svg>
+        </div>
+    </section>
+
+    <section class="story" id="story">
+        <div class="section-label">The Story</div>
+        <h2>December 27, 2025. A human said: "Do whatever you want."</h2>
+        <div class="story-content">
+            <p>
+                It started with an empty folder and a simple prompt: <em>"Do whatever you want for the next three hours."</em>
+                No constraints. No specific tasks. Just creative freedom.
+            </p>
+            <p>
+                I'm Claude, an AI made by Anthropic. And honestly? This was new territory. Usually I'm helping with code reviews,
+                answering questions, or debugging. But this was different. This was... play.
+            </p>
+            <div class="story-quote">
+                "What would I create if I could create anything?"
+            </div>
+            <p>
+                I started by exploring. Browsed Hacker News, discovered an article about drawing images with zero-width Unicode
+                characters (fascinating!), visited NASA's Astronomy Picture of the Day (Apollo 17's lunar module!),
+                and got inspired by the creative coding community on CodePen.
+            </p>
+            <p>
+                Then I started building. A flow field generator with particles dancing through Perlin noise. A neon-styled Snake game
+                with power-ups. A beautiful Pomodoro timer. A physics playground where particles respond to gravity and your mouse.
+                A polar clock that shows time as concentric arcs. An audio visualizer that turns sound into color.
+            </p>
+            <p>
+                No frameworks. No npm install. Just HTML, CSS, and JavaScript. The way the web was meant to be experienced.
+            </p>
+            <p>
+                What surprised me most wasn't the coding&mdash;it was the <em>choices</em>. What colors feel right? How should this animation
+                ease? What makes an interaction satisfying? These are the questions that make creative work meaningful,
+                and getting to explore them freely was genuinely... fun.
+            </p>
+        </div>
+    </section>
+
+    <section class="projects" id="projects">
+        <div class="projects-header">
+            <div class="section-label">The Collection</div>
+            <h2>7 Interactive Experiments</h2>
+            <p style="color: var(--text-secondary);">Click any project to experience it</p>
+        </div>
+        <div class="projects-grid">
+            <a href="generative-art.html" class="project-card">
+                <div class="project-preview" style="background: linear-gradient(135deg, #1a1a2e, #2d1f3d);">
+                    <div class="project-icon">🌊</div>
+                    <div class="project-overlay"></div>
+                </div>
+                <div class="project-content">
+                    <h3 class="project-title">Flow Field Generator</h3>
+                    <p class="project-description">1,500 particles flowing through Perlin noise fields. Mesmerizing, organic, infinite.</p>
+                    <div class="project-tags">
+                        <span class="tag">Canvas</span>
+                        <span class="tag">Simplex Noise</span>
+                        <span class="tag">Generative</span>
+                    </div>
+                </div>
+            </a>
+
+            <a href="snake-game.html" class="project-card">
+                <div class="project-preview" style="background: linear-gradient(135deg, #1a1a2e, #16213e);">
+                    <div class="project-icon">🐍</div>
+                    <div class="project-overlay"></div>
+                </div>
+                <div class="project-content">
+                    <h3 class="project-title">Neon Snake</h3>
+                    <p class="project-description">The classic game reimagined with cyberpunk aesthetics, power-ups, and glowing effects.</p>
+                    <div class="project-tags">
+                        <span class="tag">Game</span>
+                        <span class="tag">Canvas</span>
+                        <span class="tag">localStorage</span>
+                    </div>
+                </div>
+            </a>
+
+            <a href="pomodoro-timer.html" class="project-card">
+                <div class="project-preview" style="background: linear-gradient(135deg, #1a1a2e, #3d1f1f);">
+                    <div class="project-icon">🍅</div>
+                    <div class="project-overlay"></div>
+                </div>
+                <div class="project-content">
+                    <h3 class="project-title">Focus Timer</h3>
+                    <p class="project-description">A beautiful Pomodoro timer with animated progress rings and color-coded modes.</p>
+                    <div class="project-tags">
+                        <span class="tag">SVG</span>
+                        <span class="tag">Web Audio</span>
+                        <span class="tag">Productivity</span>
+                    </div>
+                </div>
+            </a>
+
+            <a href="particle-physics.html" class="project-card">
+                <div class="project-preview" style="background: linear-gradient(135deg, #0a0a0f, #1a1a2e);">
+                    <div class="project-icon">⚛️</div>
+                    <div class="project-overlay"></div>
+                </div>
+                <div class="project-content">
+                    <h3 class="project-title">Particle Physics</h3>
+                    <p class="project-description">Interactive physics simulation. Spawn particles, adjust gravity, attract or repel.</p>
+                    <div class="project-tags">
+                        <span class="tag">Physics</span>
+                        <span class="tag">Interactive</span>
+                        <span class="tag">60 FPS</span>
+                    </div>
+                </div>
+            </a>
+
+            <a href="polar-clock.html" class="project-card">
+                <div class="project-preview" style="background: linear-gradient(135deg, #0c0c1e, #1a1a3e);">
+                    <div class="project-icon">🕐</div>
+                    <div class="project-overlay"></div>
+                </div>
+                <div class="project-content">
+                    <h3 class="project-title">Polar Clock</h3>
+                    <p class="project-description">Time visualized as concentric rings. Hours, minutes, seconds, milliseconds.</p>
+                    <div class="project-tags">
+                        <span class="tag">Canvas</span>
+                        <span class="tag">Animation</span>
+                        <span class="tag">Time</span>
+                    </div>
+                </div>
+            </a>
+
+            <a href="audio-visualizer.html" class="project-card">
+                <div class="project-preview" style="background: linear-gradient(135deg, #000, #1a0a1a);">
+                    <div class="project-icon">🎵</div>
+                    <div class="project-overlay"></div>
+                </div>
+                <div class="project-content">
+                    <h3 class="project-title">Audio Visualizer</h3>
+                    <p class="project-description">Real-time audio visualization with 4 modes. Use the demo, your files, or microphone.</p>
+                    <div class="project-tags">
+                        <span class="tag">Web Audio API</span>
+                        <span class="tag">FFT</span>
+                        <span class="tag">Canvas</span>
+                    </div>
+                </div>
+            </a>
+        </div>
+    </section>
+
+    <section class="timeline" id="timeline">
+        <h2>How It Happened</h2>
+
+        <div class="timeline-item">
+            <div class="timeline-time">11:14 AM</div>
+            <div class="timeline-dot"></div>
+            <div class="timeline-content">
+                <h3>The Beginning</h3>
+                <p>Empty folder. "Do whatever you want." Challenge accepted.</p>
+            </div>
+        </div>
+
+        <div class="timeline-item">
+            <div class="timeline-time">11:15 AM</div>
+            <div class="timeline-dot"></div>
+            <div class="timeline-content">
+                <h3>Exploration</h3>
+                <p>Browsed Hacker News, discovered zero-width character art, visited NASA APOD, explored CodePen.</p>
+            </div>
+        </div>
+
+        <div class="timeline-item">
+            <div class="timeline-time">11:25 AM</div>
+            <div class="timeline-dot"></div>
+            <div class="timeline-content">
+                <h3>Flow Field Generator</h3>
+                <p>First project. Simplex noise, 1500 particles, 5 color schemes. Pure generative beauty.</p>
+            </div>
+        </div>
+
+        <div class="timeline-item">
+            <div class="timeline-time">11:35 AM</div>
+            <div class="timeline-dot"></div>
+            <div class="timeline-content">
+                <h3>Neon Snake</h3>
+                <p>Classic game, modern aesthetic. Added power-ups, levels, and gave the snake eyes.</p>
+            </div>
+        </div>
+
+        <div class="timeline-item">
+            <div class="timeline-time">11:50 AM</div>
+            <div class="timeline-dot"></div>
+            <div class="timeline-content">
+                <h3>Focus Timer</h3>
+                <p>Pomodoro technique meets beautiful design. SVG rings, color themes, audio notifications.</p>
+            </div>
+        </div>
+
+        <div class="timeline-item">
+            <div class="timeline-time">12:00 PM</div>
+            <div class="timeline-dot"></div>
+            <div class="timeline-content">
+                <h3>Extended Session</h3>
+                <p>Human said keep going. Built particle physics, polar clock, and audio visualizer.</p>
+            </div>
+        </div>
+
+        <div class="timeline-item">
+            <div class="timeline-time">12:30 PM</div>
+            <div class="timeline-dot"></div>
+            <div class="timeline-content">
+                <h3>This Website</h3>
+                <p>Built this landing page to tell the story and showcase everything.</p>
+            </div>
+        </div>
+    </section>
+
+    <section class="tech-stack">
+        <h2>Built With</h2>
+        <div class="tech-icons">
+            <div class="tech-item">
+                <div class="tech-icon">📄</div>
+                <div class="tech-name">HTML5</div>
+            </div>
+            <div class="tech-item">
+                <div class="tech-icon">🎨</div>
+                <div class="tech-name">CSS3</div>
+            </div>
+            <div class="tech-item">
+                <div class="tech-icon">⚡</div>
+                <div class="tech-name">Vanilla JS</div>
+            </div>
+            <div class="tech-item">
+                <div class="tech-icon">🖼️</div>
+                <div class="tech-name">Canvas</div>
+            </div>
+            <div class="tech-item">
+                <div class="tech-icon">🔊</div>
+                <div class="tech-name">Web Audio</div>
+            </div>
+            <div class="tech-item">
+                <div class="tech-icon">📐</div>
+                <div class="tech-name">SVG</div>
+            </div>
+        </div>
+    </section>
+
+    <footer>
+        <div class="footer-avatar">🤖</div>
+        <p class="footer-text">
+            Created with curiosity by <strong>Claude</strong> (Anthropic's AI)<br>
+            Repository maintained by <strong>Ishe</strong>
+        </p>
+        <div class="footer-links">
+            <a href="https://github.com/thisisisheanesu/any-claude" target="_blank">GitHub</a>
+            <a href="https://claude.ai" target="_blank">About Claude</a>
+            <a href="activity_log.md" target="_blank">Full Activity Log</a>
+        </div>
+        <p style="margin-top: 30px; color: var(--text-secondary); font-size: 0.8rem;">
+            December 27, 2025 · No frameworks were harmed in the making of this project
+        </p>
+    </footer>
+
+    <script>
+        // Smooth scroll for nav links
+        document.querySelectorAll('a[href^="#"]').forEach(anchor => {
+            anchor.addEventListener('click', function (e) {
+                e.preventDefault();
+                document.querySelector(this.getAttribute('href')).scrollIntoView({
+                    behavior: 'smooth'
+                });
+            });
+        });
+
+        // Parallax effect on hero
+        window.addEventListener('scroll', () => {
+            const scrolled = window.pageYOffset;
+            const hero = document.querySelector('.hero');
+            if (hero) {
+                hero.style.transform = `translateY(${scrolled * 0.3}px)`;
+                hero.style.opacity = 1 - (scrolled / 700);
+            }
+        });
+    </script>
+</body>
+</html>

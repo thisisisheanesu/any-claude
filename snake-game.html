@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Neon Snake</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            font-family: 'Segoe UI', system-ui, sans-serif;
+            color: #fff;
+        }
+        h1 {
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+            text-shadow: 0 0 20px #00ff88, 0 0 40px #00ff88;
+            letter-spacing: 8px;
+            font-weight: 300;
+        }
+        .score-board {
+            display: flex;
+            gap: 40px;
+            margin-bottom: 20px;
+            font-size: 1.1rem;
+        }
+        .score-board span {
+            color: #00ff88;
+            text-shadow: 0 0 10px #00ff88;
+        }
+        #gameCanvas {
+            border: 3px solid #00ff88;
+            border-radius: 10px;
+            box-shadow: 0 0 30px rgba(0, 255, 136, 0.3), inset 0 0 50px rgba(0, 0, 0, 0.5);
+        }
+        .controls {
+            margin-top: 20px;
+            display: flex;
+            gap: 15px;
+        }
+        button {
+            background: transparent;
+            border: 2px solid #00ff88;
+            padding: 12px 30px;
+            color: #00ff88;
+            border-radius: 25px;
+            cursor: pointer;
+            font-size: 14px;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            transition: all 0.3s;
+        }
+        button:hover {
+            background: #00ff88;
+            color: #1a1a2e;
+            box-shadow: 0 0 20px #00ff88;
+        }
+        .instructions {
+            margin-top: 20px;
+            color: #666;
+            font-size: 13px;
+            text-align: center;
+        }
+        .game-over {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(26, 26, 46, 0.95);
+            padding: 40px 60px;
+            border-radius: 20px;
+            border: 2px solid #ff0055;
+            text-align: center;
+            display: none;
+            box-shadow: 0 0 50px rgba(255, 0, 85, 0.5);
+        }
+        .game-over h2 {
+            color: #ff0055;
+            text-shadow: 0 0 20px #ff0055;
+            font-size: 2rem;
+            margin-bottom: 20px;
+        }
+        .game-over p {
+            font-size: 1.2rem;
+            margin-bottom: 20px;
+        }
+        .game-over button {
+            border-color: #ff0055;
+            color: #ff0055;
+        }
+        .game-over button:hover {
+            background: #ff0055;
+            color: #1a1a2e;
+            box-shadow: 0 0 20px #ff0055;
+        }
+        .power-up-indicator {
+            margin-top: 10px;
+            height: 20px;
+            font-size: 12px;
+            color: #ffaa00;
+            text-shadow: 0 0 10px #ffaa00;
+        }
+    </style>
+</head>
+<body>
+    <h1>NEON SNAKE</h1>
+    <div class="score-board">
+        <div>Score: <span id="score">0</span></div>
+        <div>High Score: <span id="highScore">0</span></div>
+        <div>Level: <span id="level">1</span></div>
+    </div>
+    <canvas id="gameCanvas" width="600" height="400"></canvas>
+    <div class="power-up-indicator" id="powerUp"></div>
+    <div class="controls">
+        <button onclick="startGame()">Start Game</button>
+        <button onclick="togglePause()">Pause</button>
+    </div>
+    <p class="instructions">Use Arrow Keys or WASD to move | Collect food to grow | Avoid walls and yourself!</p>
+
+    <div class="game-over" id="gameOver">
+        <h2>GAME OVER</h2>
+        <p>Final Score: <span id="finalScore">0</span></p>
+        <button onclick="startGame()">Play Again</button>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+
+        const gridSize = 20;
+        const gridWidth = canvas.width / gridSize;
+        const gridHeight = canvas.height / gridSize;
+
+        let snake = [];
+        let direction = { x: 1, y: 0 };
+        let nextDirection = { x: 1, y: 0 };
+        let food = null;
+        let powerUp = null;
+        let score = 0;
+        let highScore = localStorage.getItem('snakeHighScore') || 0;
+        let level = 1;
+        let gameLoop = null;
+        let isPaused = false;
+        let isGameOver = false;
+        let speed = 150;
+        let powerUpActive = null;
+        let powerUpTimer = null;
+
+        document.getElementById('highScore').textContent = highScore;
+
+        const foodTypes = [
+            { color: '#00ff88', points: 10, glow: '#00ff88' },
+            { color: '#ff0055', points: 25, glow: '#ff0055' },
+            { color: '#00aaff', points: 15, glow: '#00aaff' },
+        ];
+
+        const powerUpTypes = [
+            { type: 'speed', color: '#ffaa00', symbol: 'S', duration: 5000 },
+            { type: 'slow', color: '#aa00ff', symbol: 'T', duration: 8000 },
+            { type: 'double', color: '#ff00aa', symbol: '2x', duration: 10000 },
+        ];
+
+        function initSnake() {
+            snake = [
+                { x: 5, y: Math.floor(gridHeight / 2) },
+                { x: 4, y: Math.floor(gridHeight / 2) },
+                { x: 3, y: Math.floor(gridHeight / 2) },
+            ];
+        }
+
+        function spawnFood() {
+            let newFood;
+            do {
+                newFood = {
+                    x: Math.floor(Math.random() * gridWidth),
+                    y: Math.floor(Math.random() * gridHeight),
+                    ...foodTypes[Math.floor(Math.random() * foodTypes.length)]
+                };
+            } while (isOccupied(newFood.x, newFood.y));
+            food = newFood;
+        }
+
+        function spawnPowerUp() {
+            if (powerUp || Math.random() > 0.3) return;
+            let newPowerUp;
+            do {
+                newPowerUp = {
+                    x: Math.floor(Math.random() * gridWidth),
+                    y: Math.floor(Math.random() * gridHeight),
+                    ...powerUpTypes[Math.floor(Math.random() * powerUpTypes.length)]
+                };
+            } while (isOccupied(newPowerUp.x, newPowerUp.y));
+            powerUp = newPowerUp;
+
+            setTimeout(() => {
+                if (powerUp === newPowerUp) powerUp = null;
+            }, 8000);
+        }
+
+        function isOccupied(x, y) {
+            return snake.some(seg => seg.x === x && seg.y === y) ||
+                   (food && food.x === x && food.y === y);
+        }
+
+        function draw() {
+            // Clear with grid pattern
+            ctx.fillStyle = '#0d1b2a';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            // Draw subtle grid
+            ctx.strokeStyle = 'rgba(0, 255, 136, 0.05)';
+            ctx.lineWidth = 1;
+            for (let x = 0; x <= canvas.width; x += gridSize) {
+                ctx.beginPath();
+                ctx.moveTo(x, 0);
+                ctx.lineTo(x, canvas.height);
+                ctx.stroke();
+            }
+            for (let y = 0; y <= canvas.height; y += gridSize) {
+                ctx.beginPath();
+                ctx.moveTo(0, y);
+                ctx.lineTo(canvas.width, y);
+                ctx.stroke();
+            }
+
+            // Draw snake with glow
+            snake.forEach((segment, index) => {
+                const isHead = index === 0;
+                const alpha = 1 - (index / snake.length) * 0.5;
+
+                // Glow effect
+                ctx.shadowColor = '#00ff88';
+                ctx.shadowBlur = isHead ? 20 : 10;
+
+                // Snake segment
+                ctx.fillStyle = isHead ? '#00ff88' : `rgba(0, 255, 136, ${alpha})`;
+                ctx.beginPath();
+                ctx.roundRect(
+                    segment.x * gridSize + 2,
+                    segment.y * gridSize + 2,
+                    gridSize - 4,
+                    gridSize - 4,
+                    isHead ? 6 : 4
+                );
+                ctx.fill();
+
+                // Eyes on head
+                if (isHead) {
+                    ctx.shadowBlur = 0;
+                    ctx.fillStyle = '#1a1a2e';
+                    const eyeOffset = 4;
+                    const eyeSize = 3;
+                    if (direction.x === 1) {
+                        ctx.fillRect(segment.x * gridSize + 12, segment.y * gridSize + 5, eyeSize, eyeSize);
+                        ctx.fillRect(segment.x * gridSize + 12, segment.y * gridSize + 12, eyeSize, eyeSize);
+                    } else if (direction.x === -1) {
+                        ctx.fillRect(segment.x * gridSize + 5, segment.y * gridSize + 5, eyeSize, eyeSize);
+                        ctx.fillRect(segment.x * gridSize + 5, segment.y * gridSize + 12, eyeSize, eyeSize);
+                    } else if (direction.y === 1) {
+                        ctx.fillRect(segment.x * gridSize + 5, segment.y * gridSize + 12, eyeSize, eyeSize);
+                        ctx.fillRect(segment.x * gridSize + 12, segment.y * gridSize + 12, eyeSize, eyeSize);
+                    } else {
+                        ctx.fillRect(segment.x * gridSize + 5, segment.y * gridSize + 5, eyeSize, eyeSize);
+                        ctx.fillRect(segment.x * gridSize + 12, segment.y * gridSize + 5, eyeSize, eyeSize);
+                    }
+                }
+            });
+
+            // Draw food with pulsing glow
+            if (food) {
+                const pulse = Math.sin(Date.now() / 200) * 5 + 15;
+                ctx.shadowColor = food.glow;
+                ctx.shadowBlur = pulse;
+                ctx.fillStyle = food.color;
+                ctx.beginPath();
+                ctx.arc(
+                    food.x * gridSize + gridSize / 2,
+                    food.y * gridSize + gridSize / 2,
+                    gridSize / 2 - 3,
+                    0,
+                    Math.PI * 2
+                );
+                ctx.fill();
+            }
+
+            // Draw power-up
+            if (powerUp) {
+                const pulse = Math.sin(Date.now() / 150) * 8 + 20;
+                ctx.shadowColor = powerUp.color;
+                ctx.shadowBlur = pulse;
+                ctx.fillStyle = powerUp.color;
+                ctx.beginPath();
+                ctx.moveTo(powerUp.x * gridSize + gridSize / 2, powerUp.y * gridSize + 2);
+                ctx.lineTo(powerUp.x * gridSize + gridSize - 2, powerUp.y * gridSize + gridSize - 2);
+                ctx.lineTo(powerUp.x * gridSize + 2, powerUp.y * gridSize + gridSize - 2);
+                ctx.closePath();
+                ctx.fill();
+
+                ctx.shadowBlur = 0;
+                ctx.fillStyle = '#1a1a2e';
+                ctx.font = 'bold 10px sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillText(powerUp.symbol, powerUp.x * gridSize + gridSize / 2, powerUp.y * gridSize + 14);
+            }
+
+            ctx.shadowBlur = 0;
+        }
+
+        function update() {
+            if (isPaused || isGameOver) return;
+
+            direction = { ...nextDirection };
+
+            const head = { x: snake[0].x + direction.x, y: snake[0].y + direction.y };
+
+            // Wall collision
+            if (head.x < 0 || head.x >= gridWidth || head.y < 0 || head.y >= gridHeight) {
+                gameOver();
+                return;
+            }
+
+            // Self collision
+            if (snake.some(seg => seg.x === head.x && seg.y === head.y)) {
+                gameOver();
+                return;
+            }
+
+            snake.unshift(head);
+
+            // Food collision
+            if (food && head.x === food.x && head.y === food.y) {
+                let points = food.points;
+                if (powerUpActive === 'double') points *= 2;
+                score += points;
+                document.getElementById('score').textContent = score;
+
+                // Level up every 100 points
+                const newLevel = Math.floor(score / 100) + 1;
+                if (newLevel > level) {
+                    level = newLevel;
+                    document.getElementById('level').textContent = level;
+                    speed = Math.max(50, 150 - (level - 1) * 15);
+                    restartGameLoop();
+                }
+
+                spawnFood();
+                spawnPowerUp();
+            } else {
+                snake.pop();
+            }
+
+            // Power-up collision
+            if (powerUp && head.x === powerUp.x && head.y === powerUp.y) {
+                activatePowerUp(powerUp);
+                powerUp = null;
+            }
+
+            draw();
+        }
+
+        function activatePowerUp(pu) {
+            if (powerUpTimer) clearTimeout(powerUpTimer);
+
+            powerUpActive = pu.type;
+            document.getElementById('powerUp').textContent = `Power-Up: ${pu.type.toUpperCase()} Active!`;
+            document.getElementById('powerUp').style.color = pu.color;
+
+            if (pu.type === 'speed') {
+                speed = Math.max(30, speed - 50);
+                restartGameLoop();
+            } else if (pu.type === 'slow') {
+                speed = speed + 50;
+                restartGameLoop();
+            }
+
+            powerUpTimer = setTimeout(() => {
+                if (pu.type === 'speed' || pu.type === 'slow') {
+                    speed = Math.max(50, 150 - (level - 1) * 15);
+                    restartGameLoop();
+                }
+                powerUpActive = null;
+                document.getElementById('powerUp').textContent = '';
+            }, pu.duration);
+        }
+
+        function restartGameLoop() {
+            if (gameLoop) clearInterval(gameLoop);
+            gameLoop = setInterval(update, speed);
+        }
+
+        function gameOver() {
+            isGameOver = true;
+            clearInterval(gameLoop);
+            if (powerUpTimer) clearTimeout(powerUpTimer);
+
+            if (score > highScore) {
+                highScore = score;
+                localStorage.setItem('snakeHighScore', highScore);
+                document.getElementById('highScore').textContent = highScore;
+            }
+
+            document.getElementById('finalScore').textContent = score;
+            document.getElementById('gameOver').style.display = 'block';
+        }
+
+        function startGame() {
+            isGameOver = false;
+            isPaused = false;
+            score = 0;
+            level = 1;
+            speed = 150;
+            powerUpActive = null;
+            document.getElementById('score').textContent = '0';
+            document.getElementById('level').textContent = '1';
+            document.getElementById('powerUp').textContent = '';
+            document.getElementById('gameOver').style.display = 'none';
+
+            if (gameLoop) clearInterval(gameLoop);
+            if (powerUpTimer) clearTimeout(powerUpTimer);
+
+            initSnake();
+            direction = { x: 1, y: 0 };
+            nextDirection = { x: 1, y: 0 };
+            spawnFood();
+            powerUp = null;
+
+            draw();
+            gameLoop = setInterval(update, speed);
+        }
+
+        function togglePause() {
+            if (isGameOver) return;
+            isPaused = !isPaused;
+        }
+
+        document.addEventListener('keydown', (e) => {
+            if (isGameOver) return;
+
+            switch (e.key) {
+                case 'ArrowUp':
+                case 'w':
+                case 'W':
+                    if (direction.y !== 1) nextDirection = { x: 0, y: -1 };
+                    break;
+                case 'ArrowDown':
+                case 's':
+                case 'S':
+                    if (direction.y !== -1) nextDirection = { x: 0, y: 1 };
+                    break;
+                case 'ArrowLeft':
+                case 'a':
+                case 'A':
+                    if (direction.x !== 1) nextDirection = { x: -1, y: 0 };
+                    break;
+                case 'ArrowRight':
+                case 'd':
+                case 'D':
+                    if (direction.x !== -1) nextDirection = { x: 1, y: 0 };
+                    break;
+                case ' ':
+                    togglePause();
+                    break;
+            }
+        });
+
+        // Initial draw
+        initSnake();
+        spawnFood();
+        draw();
+    </script>
+</body>
+</html>

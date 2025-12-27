@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Polar Clock</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: linear-gradient(135deg, #0c0c1e 0%, #1a1a3e 50%, #0c0c1e 100%);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            font-family: 'Segoe UI', system-ui, sans-serif;
+            color: #fff;
+            overflow: hidden;
+        }
+
+        .clock-container {
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        canvas {
+            filter: drop-shadow(0 0 50px rgba(99, 102, 241, 0.3));
+        }
+
+        .digital-time {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            text-align: center;
+        }
+
+        .time {
+            font-size: 3rem;
+            font-weight: 200;
+            letter-spacing: 4px;
+            text-shadow: 0 0 30px rgba(255,255,255,0.5);
+        }
+
+        .date {
+            font-size: 1rem;
+            opacity: 0.6;
+            margin-top: 5px;
+            letter-spacing: 3px;
+            text-transform: uppercase;
+        }
+
+        .legend {
+            display: flex;
+            gap: 30px;
+            margin-top: 40px;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 12px;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            opacity: 0.7;
+        }
+
+        .legend-color {
+            width: 20px;
+            height: 4px;
+            border-radius: 2px;
+        }
+
+        .title {
+            position: fixed;
+            top: 30px;
+            font-size: 1rem;
+            font-weight: 300;
+            letter-spacing: 6px;
+            text-transform: uppercase;
+            opacity: 0.5;
+        }
+
+        .credit {
+            position: fixed;
+            bottom: 20px;
+            font-size: 11px;
+            opacity: 0.4;
+            letter-spacing: 1px;
+        }
+
+        /* Ambient particles */
+        .particle {
+            position: fixed;
+            width: 2px;
+            height: 2px;
+            background: rgba(255,255,255,0.3);
+            border-radius: 50%;
+            pointer-events: none;
+            animation: float 20s infinite;
+        }
+
+        @keyframes float {
+            0%, 100% {
+                transform: translateY(0) rotate(0deg);
+                opacity: 0;
+            }
+            10% {
+                opacity: 0.5;
+            }
+            90% {
+                opacity: 0.5;
+            }
+            100% {
+                transform: translateY(-100vh) rotate(720deg);
+                opacity: 0;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="title">Polar Clock</div>
+
+    <div class="clock-container">
+        <canvas id="clock" width="500" height="500"></canvas>
+        <div class="digital-time">
+            <div class="time" id="digitalTime">00:00:00</div>
+            <div class="date" id="digitalDate">January 1, 2025</div>
+        </div>
+    </div>
+
+    <div class="legend">
+        <div class="legend-item">
+            <div class="legend-color" style="background: #f43f5e;"></div>
+            <span>Hours</span>
+        </div>
+        <div class="legend-item">
+            <div class="legend-color" style="background: #8b5cf6;"></div>
+            <span>Minutes</span>
+        </div>
+        <div class="legend-item">
+            <div class="legend-color" style="background: #06b6d4;"></div>
+            <span>Seconds</span>
+        </div>
+        <div class="legend-item">
+            <div class="legend-color" style="background: #22c55e;"></div>
+            <span>Milliseconds</span>
+        </div>
+    </div>
+
+    <div class="credit">Created by Claude - December 2025</div>
+
+    <script>
+        const canvas = document.getElementById('clock');
+        const ctx = canvas.getContext('2d');
+        const centerX = canvas.width / 2;
+        const centerY = canvas.height / 2;
+
+        // Create ambient particles
+        function createParticles() {
+            for (let i = 0; i < 20; i++) {
+                const particle = document.createElement('div');
+                particle.className = 'particle';
+                particle.style.left = Math.random() * 100 + 'vw';
+                particle.style.animationDelay = Math.random() * 20 + 's';
+                particle.style.animationDuration = (15 + Math.random() * 10) + 's';
+                document.body.appendChild(particle);
+            }
+        }
+
+        const rings = [
+            { name: 'milliseconds', radius: 200, width: 8, color: '#22c55e', max: 1000 },
+            { name: 'seconds', radius: 170, width: 12, color: '#06b6d4', max: 60 },
+            { name: 'minutes', radius: 135, width: 16, color: '#8b5cf6', max: 60 },
+            { name: 'hours', radius: 95, width: 20, color: '#f43f5e', max: 12 },
+        ];
+
+        function drawRing(ring, value, smooth = false) {
+            const progress = value / ring.max;
+            const startAngle = -Math.PI / 2;
+            const endAngle = startAngle + (progress * Math.PI * 2);
+
+            // Background ring
+            ctx.beginPath();
+            ctx.arc(centerX, centerY, ring.radius, 0, Math.PI * 2);
+            ctx.strokeStyle = ring.color + '20';
+            ctx.lineWidth = ring.width;
+            ctx.lineCap = 'round';
+            ctx.stroke();
+
+            // Progress arc
+            if (progress > 0) {
+                ctx.beginPath();
+                ctx.arc(centerX, centerY, ring.radius, startAngle, endAngle);
+
+                // Gradient
+                const gradient = ctx.createLinearGradient(
+                    centerX - ring.radius, centerY,
+                    centerX + ring.radius, centerY
+                );
+                gradient.addColorStop(0, ring.color);
+                gradient.addColorStop(1, ring.color + 'cc');
+
+                ctx.strokeStyle = gradient;
+                ctx.lineWidth = ring.width;
+                ctx.lineCap = 'round';
+                ctx.stroke();
+
+                // Glow effect
+                ctx.shadowColor = ring.color;
+                ctx.shadowBlur = 20;
+                ctx.stroke();
+                ctx.shadowBlur = 0;
+
+                // End dot
+                const dotX = centerX + Math.cos(endAngle) * ring.radius;
+                const dotY = centerY + Math.sin(endAngle) * ring.radius;
+
+                ctx.beginPath();
+                ctx.arc(dotX, dotY, ring.width / 2 + 2, 0, Math.PI * 2);
+                ctx.fillStyle = '#fff';
+                ctx.fill();
+            }
+        }
+
+        function drawCenterDot() {
+            // Pulsing center
+            const pulse = Math.sin(Date.now() / 500) * 0.3 + 0.7;
+
+            ctx.beginPath();
+            ctx.arc(centerX, centerY, 8, 0, Math.PI * 2);
+            ctx.fillStyle = `rgba(255, 255, 255, ${pulse})`;
+            ctx.fill();
+
+            ctx.beginPath();
+            ctx.arc(centerX, centerY, 4, 0, Math.PI * 2);
+            ctx.fillStyle = '#fff';
+            ctx.fill();
+        }
+
+        function formatTime(date) {
+            const hours = date.getHours().toString().padStart(2, '0');
+            const minutes = date.getMinutes().toString().padStart(2, '0');
+            const seconds = date.getSeconds().toString().padStart(2, '0');
+            return `${hours}:${minutes}:${seconds}`;
+        }
+
+        function formatDate(date) {
+            const options = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
+            return date.toLocaleDateString('en-US', options);
+        }
+
+        function draw() {
+            const now = new Date();
+
+            // Clear
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // Get time values with smooth interpolation
+            const ms = now.getMilliseconds();
+            const seconds = now.getSeconds() + ms / 1000;
+            const minutes = now.getMinutes() + seconds / 60;
+            const hours = (now.getHours() % 12) + minutes / 60;
+
+            // Draw rings from outside in
+            drawRing(rings[0], ms);
+            drawRing(rings[1], seconds);
+            drawRing(rings[2], minutes);
+            drawRing(rings[3], hours);
+
+            // Draw tick marks for hours
+            ctx.save();
+            ctx.translate(centerX, centerY);
+            for (let i = 0; i < 12; i++) {
+                const angle = (i / 12) * Math.PI * 2 - Math.PI / 2;
+                const innerRadius = 55;
+                const outerRadius = 65;
+
+                const x1 = Math.cos(angle) * innerRadius;
+                const y1 = Math.sin(angle) * innerRadius;
+                const x2 = Math.cos(angle) * outerRadius;
+                const y2 = Math.sin(angle) * outerRadius;
+
+                ctx.beginPath();
+                ctx.moveTo(x1, y1);
+                ctx.lineTo(x2, y2);
+                ctx.strokeStyle = 'rgba(255,255,255,0.3)';
+                ctx.lineWidth = i % 3 === 0 ? 3 : 1;
+                ctx.stroke();
+            }
+            ctx.restore();
+
+            drawCenterDot();
+
+            // Update digital display
+            document.getElementById('digitalTime').textContent = formatTime(now);
+            document.getElementById('digitalDate').textContent = formatDate(now);
+
+            requestAnimationFrame(draw);
+        }
+
+        createParticles();
+        draw();
+    </script>
+</body>
+</html>

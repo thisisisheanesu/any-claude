@@ -1,0 +1,519 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Audio Visualizer</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: #000;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            font-family: 'Segoe UI', system-ui, sans-serif;
+            color: #fff;
+            overflow: hidden;
+        }
+
+        canvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            z-index: 0;
+        }
+
+        .controls {
+            position: fixed;
+            bottom: 30px;
+            z-index: 10;
+            display: flex;
+            gap: 15px;
+            align-items: center;
+            padding: 20px 30px;
+            background: rgba(0,0,0,0.7);
+            backdrop-filter: blur(10px);
+            border-radius: 50px;
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+
+        button {
+            background: rgba(255,255,255,0.1);
+            border: 1px solid rgba(255,255,255,0.2);
+            padding: 12px 24px;
+            color: #fff;
+            border-radius: 25px;
+            cursor: pointer;
+            font-size: 13px;
+            letter-spacing: 1px;
+            transition: all 0.2s;
+        }
+
+        button:hover {
+            background: rgba(255,255,255,0.2);
+        }
+
+        button.active {
+            background: linear-gradient(135deg, #6366f1, #8b5cf6);
+            border-color: transparent;
+        }
+
+        .file-input {
+            display: none;
+        }
+
+        .file-label {
+            background: rgba(255,255,255,0.1);
+            border: 1px solid rgba(255,255,255,0.2);
+            padding: 12px 24px;
+            color: #fff;
+            border-radius: 25px;
+            cursor: pointer;
+            font-size: 13px;
+            letter-spacing: 1px;
+            transition: all 0.2s;
+        }
+
+        .file-label:hover {
+            background: rgba(255,255,255,0.2);
+        }
+
+        .title {
+            position: fixed;
+            top: 30px;
+            font-size: 1rem;
+            font-weight: 300;
+            letter-spacing: 6px;
+            text-transform: uppercase;
+            opacity: 0.5;
+            z-index: 10;
+        }
+
+        .viz-modes {
+            position: fixed;
+            top: 80px;
+            display: flex;
+            gap: 10px;
+            z-index: 10;
+        }
+
+        .viz-mode {
+            padding: 8px 16px;
+            background: rgba(255,255,255,0.1);
+            border: 1px solid rgba(255,255,255,0.2);
+            border-radius: 20px;
+            font-size: 11px;
+            cursor: pointer;
+            letter-spacing: 1px;
+            transition: all 0.2s;
+        }
+
+        .viz-mode:hover {
+            background: rgba(255,255,255,0.2);
+        }
+
+        .viz-mode.active {
+            background: linear-gradient(135deg, #6366f1, #8b5cf6);
+            border-color: transparent;
+        }
+
+        .now-playing {
+            position: fixed;
+            bottom: 100px;
+            font-size: 12px;
+            opacity: 0.6;
+            letter-spacing: 2px;
+            z-index: 10;
+        }
+
+        .credit {
+            position: fixed;
+            bottom: 10px;
+            right: 20px;
+            font-size: 10px;
+            opacity: 0.3;
+            z-index: 10;
+        }
+    </style>
+</head>
+<body>
+    <div class="title">Audio Visualizer</div>
+
+    <div class="viz-modes">
+        <div class="viz-mode active" data-mode="bars">Bars</div>
+        <div class="viz-mode" data-mode="circular">Circular</div>
+        <div class="viz-mode" data-mode="wave">Wave</div>
+        <div class="viz-mode" data-mode="particles">Particles</div>
+    </div>
+
+    <canvas id="canvas"></canvas>
+
+    <div class="now-playing" id="nowPlaying"></div>
+
+    <div class="controls">
+        <button id="demoBtn">Play Demo</button>
+        <label class="file-label">
+            Load Audio
+            <input type="file" class="file-input" id="fileInput" accept="audio/*">
+        </label>
+        <button id="micBtn">Use Microphone</button>
+    </div>
+
+    <div class="credit">Created by Claude</div>
+
+    <script>
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+
+        let width, height;
+        let audioContext;
+        let analyser;
+        let dataArray;
+        let bufferLength;
+        let source;
+        let isPlaying = false;
+        let vizMode = 'bars';
+        let particles = [];
+        let hue = 0;
+
+        function resize() {
+            width = canvas.width = window.innerWidth;
+            height = canvas.height = window.innerHeight;
+        }
+
+        function initAudio() {
+            if (!audioContext) {
+                audioContext = new (window.AudioContext || window.webkitAudioContext)();
+                analyser = audioContext.createAnalyser();
+                analyser.fftSize = 512;
+                bufferLength = analyser.frequencyBinCount;
+                dataArray = new Uint8Array(bufferLength);
+            }
+        }
+
+        function playDemo() {
+            initAudio();
+
+            if (source) {
+                source.stop();
+            }
+
+            // Create oscillators for demo sound
+            const oscillator1 = audioContext.createOscillator();
+            const oscillator2 = audioContext.createOscillator();
+            const gainNode = audioContext.createGain();
+
+            oscillator1.type = 'sine';
+            oscillator2.type = 'square';
+
+            // Modulate frequency
+            const lfo = audioContext.createOscillator();
+            const lfoGain = audioContext.createGain();
+            lfo.frequency.value = 0.5;
+            lfoGain.gain.value = 100;
+            lfo.connect(lfoGain);
+            lfoGain.connect(oscillator1.frequency);
+            lfo.start();
+
+            oscillator1.frequency.value = 220;
+            oscillator2.frequency.value = 330;
+
+            gainNode.gain.value = 0.3;
+
+            oscillator1.connect(gainNode);
+            oscillator2.connect(gainNode);
+            gainNode.connect(analyser);
+            analyser.connect(audioContext.destination);
+
+            oscillator1.start();
+            oscillator2.start();
+
+            source = {
+                stop: () => {
+                    oscillator1.stop();
+                    oscillator2.stop();
+                    lfo.stop();
+                }
+            };
+
+            isPlaying = true;
+            document.getElementById('demoBtn').classList.add('active');
+            document.getElementById('nowPlaying').textContent = 'Playing: Demo Tones';
+        }
+
+        function loadAudioFile(file) {
+            initAudio();
+
+            if (source && source.stop) {
+                source.stop();
+            }
+
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                audioContext.decodeAudioData(e.target.result, (buffer) => {
+                    source = audioContext.createBufferSource();
+                    source.buffer = buffer;
+                    source.connect(analyser);
+                    analyser.connect(audioContext.destination);
+                    source.start(0);
+                    source.loop = true;
+                    isPlaying = true;
+                    document.getElementById('demoBtn').classList.remove('active');
+                    document.getElementById('nowPlaying').textContent = `Playing: ${file.name}`;
+                });
+            };
+            reader.readAsArrayBuffer(file);
+        }
+
+        async function useMicrophone() {
+            initAudio();
+
+            if (source && source.stop) {
+                source.stop();
+            }
+
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                source = audioContext.createMediaStreamSource(stream);
+                source.connect(analyser);
+                isPlaying = true;
+                document.getElementById('demoBtn').classList.remove('active');
+                document.getElementById('micBtn').classList.add('active');
+                document.getElementById('nowPlaying').textContent = 'Listening: Microphone';
+            } catch (err) {
+                alert('Microphone access denied');
+            }
+        }
+
+        // Particle class for particle visualization
+        class Particle {
+            constructor(x, y, size, speed, angle) {
+                this.x = x;
+                this.y = y;
+                this.size = size;
+                this.speed = speed;
+                this.angle = angle;
+                this.life = 1;
+                this.decay = 0.02;
+                this.hue = hue;
+            }
+
+            update() {
+                this.x += Math.cos(this.angle) * this.speed;
+                this.y += Math.sin(this.angle) * this.speed;
+                this.life -= this.decay;
+            }
+
+            draw() {
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.size * this.life, 0, Math.PI * 2);
+                ctx.fillStyle = `hsla(${this.hue}, 80%, 60%, ${this.life})`;
+                ctx.fill();
+            }
+        }
+
+        function drawBars() {
+            analyser.getByteFrequencyData(dataArray);
+
+            const barWidth = width / bufferLength * 2.5;
+            let x = 0;
+
+            for (let i = 0; i < bufferLength; i++) {
+                const barHeight = (dataArray[i] / 255) * height * 0.8;
+
+                const gradient = ctx.createLinearGradient(0, height - barHeight, 0, height);
+                gradient.addColorStop(0, `hsl(${hue + i * 2}, 80%, 60%)`);
+                gradient.addColorStop(1, `hsl(${hue + i * 2}, 80%, 30%)`);
+
+                ctx.fillStyle = gradient;
+                ctx.fillRect(x, height - barHeight, barWidth - 2, barHeight);
+
+                // Reflection
+                ctx.fillStyle = `hsla(${hue + i * 2}, 80%, 50%, 0.3)`;
+                ctx.fillRect(x, height, barWidth - 2, barHeight * 0.3);
+
+                x += barWidth;
+            }
+        }
+
+        function drawCircular() {
+            analyser.getByteFrequencyData(dataArray);
+
+            const centerX = width / 2;
+            const centerY = height / 2;
+            const radius = Math.min(width, height) * 0.25;
+
+            for (let i = 0; i < bufferLength; i++) {
+                const value = dataArray[i] / 255;
+                const angle = (i / bufferLength) * Math.PI * 2 - Math.PI / 2;
+                const barHeight = value * radius;
+
+                const x1 = centerX + Math.cos(angle) * radius;
+                const y1 = centerY + Math.sin(angle) * radius;
+                const x2 = centerX + Math.cos(angle) * (radius + barHeight);
+                const y2 = centerY + Math.sin(angle) * (radius + barHeight);
+
+                ctx.beginPath();
+                ctx.moveTo(x1, y1);
+                ctx.lineTo(x2, y2);
+                ctx.strokeStyle = `hsl(${hue + i * 2}, 80%, 60%)`;
+                ctx.lineWidth = 3;
+                ctx.lineCap = 'round';
+                ctx.stroke();
+            }
+
+            // Inner circle
+            ctx.beginPath();
+            ctx.arc(centerX, centerY, radius * 0.8, 0, Math.PI * 2);
+            ctx.strokeStyle = `hsla(${hue}, 80%, 60%, 0.5)`;
+            ctx.lineWidth = 2;
+            ctx.stroke();
+        }
+
+        function drawWave() {
+            analyser.getByteTimeDomainData(dataArray);
+
+            ctx.beginPath();
+            const sliceWidth = width / bufferLength;
+            let x = 0;
+
+            for (let i = 0; i < bufferLength; i++) {
+                const v = dataArray[i] / 128.0;
+                const y = (v * height) / 2;
+
+                if (i === 0) {
+                    ctx.moveTo(x, y);
+                } else {
+                    ctx.lineTo(x, y);
+                }
+
+                x += sliceWidth;
+            }
+
+            ctx.lineTo(width, height / 2);
+            ctx.strokeStyle = `hsl(${hue}, 80%, 60%)`;
+            ctx.lineWidth = 3;
+            ctx.stroke();
+
+            // Mirror wave
+            ctx.beginPath();
+            x = 0;
+            for (let i = 0; i < bufferLength; i++) {
+                const v = dataArray[i] / 128.0;
+                const y = height - (v * height) / 2;
+
+                if (i === 0) {
+                    ctx.moveTo(x, y);
+                } else {
+                    ctx.lineTo(x, y);
+                }
+
+                x += sliceWidth;
+            }
+            ctx.strokeStyle = `hsla(${hue + 180}, 80%, 60%, 0.5)`;
+            ctx.lineWidth = 2;
+            ctx.stroke();
+        }
+
+        function drawParticles() {
+            analyser.getByteFrequencyData(dataArray);
+
+            // Spawn new particles based on audio
+            const bass = dataArray.slice(0, 10).reduce((a, b) => a + b, 0) / 10;
+            const treble = dataArray.slice(200, 256).reduce((a, b) => a + b, 0) / 56;
+
+            if (bass > 150) {
+                for (let i = 0; i < 5; i++) {
+                    const angle = Math.random() * Math.PI * 2;
+                    particles.push(new Particle(
+                        width / 2,
+                        height / 2,
+                        bass / 20,
+                        bass / 30,
+                        angle
+                    ));
+                }
+            }
+
+            // Update and draw particles
+            for (let i = particles.length - 1; i >= 0; i--) {
+                particles[i].update();
+                particles[i].draw();
+
+                if (particles[i].life <= 0) {
+                    particles.splice(i, 1);
+                }
+            }
+
+            // Limit particles
+            if (particles.length > 500) {
+                particles.splice(0, 100);
+            }
+
+            // Center indicator
+            const avgValue = dataArray.reduce((a, b) => a + b, 0) / bufferLength;
+            ctx.beginPath();
+            ctx.arc(width / 2, height / 2, avgValue / 4 + 20, 0, Math.PI * 2);
+            ctx.strokeStyle = `hsla(${hue}, 80%, 60%, 0.8)`;
+            ctx.lineWidth = 3;
+            ctx.stroke();
+        }
+
+        function draw() {
+            // Fade effect
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.15)';
+            ctx.fillRect(0, 0, width, height);
+
+            if (isPlaying && analyser) {
+                switch (vizMode) {
+                    case 'bars':
+                        drawBars();
+                        break;
+                    case 'circular':
+                        drawCircular();
+                        break;
+                    case 'wave':
+                        drawWave();
+                        break;
+                    case 'particles':
+                        drawParticles();
+                        break;
+                }
+            }
+
+            hue = (hue + 0.5) % 360;
+            requestAnimationFrame(draw);
+        }
+
+        // Event listeners
+        document.getElementById('demoBtn').addEventListener('click', playDemo);
+        document.getElementById('fileInput').addEventListener('change', (e) => {
+            if (e.target.files[0]) {
+                loadAudioFile(e.target.files[0]);
+            }
+        });
+        document.getElementById('micBtn').addEventListener('click', useMicrophone);
+
+        document.querySelectorAll('.viz-mode').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.viz-mode').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                vizMode = btn.dataset.mode;
+                particles = []; // Clear particles when switching modes
+            });
+        });
+
+        // Initialize
+        resize();
+        window.addEventListener('resize', resize);
+        draw();
+    </script>
+</body>
+</html>

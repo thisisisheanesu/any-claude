@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Particle Physics Playground</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: #0a0a0f;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            font-family: 'Segoe UI', system-ui, sans-serif;
+            color: #fff;
+            overflow: hidden;
+        }
+
+        .header {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            padding: 15px 30px;
+            background: rgba(10, 10, 15, 0.9);
+            backdrop-filter: blur(10px);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            z-index: 100;
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+        }
+
+        h1 {
+            font-size: 1.2rem;
+            font-weight: 300;
+            letter-spacing: 3px;
+            text-transform: uppercase;
+        }
+
+        .controls {
+            display: flex;
+            gap: 15px;
+            align-items: center;
+        }
+
+        .control-group {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        label {
+            font-size: 12px;
+            opacity: 0.7;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        input[type="range"] {
+            width: 80px;
+            accent-color: #6366f1;
+        }
+
+        button {
+            background: rgba(99, 102, 241, 0.3);
+            border: 1px solid rgba(99, 102, 241, 0.5);
+            padding: 8px 16px;
+            color: #fff;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 12px;
+            letter-spacing: 1px;
+            transition: all 0.2s;
+        }
+
+        button:hover {
+            background: rgba(99, 102, 241, 0.5);
+        }
+
+        button.active {
+            background: #6366f1;
+        }
+
+        canvas {
+            display: block;
+        }
+
+        .info {
+            position: fixed;
+            bottom: 20px;
+            left: 20px;
+            font-size: 12px;
+            opacity: 0.5;
+            line-height: 1.6;
+        }
+
+        .stats {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            font-size: 12px;
+            opacity: 0.7;
+            text-align: right;
+        }
+
+        .mode-indicator {
+            position: fixed;
+            top: 80px;
+            left: 50%;
+            transform: translateX(-50%);
+            padding: 8px 20px;
+            background: rgba(99, 102, 241, 0.3);
+            border-radius: 20px;
+            font-size: 12px;
+            letter-spacing: 2px;
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+
+        .mode-indicator.show {
+            opacity: 1;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>Particle Physics</h1>
+        <div class="controls">
+            <div class="control-group">
+                <label>Gravity</label>
+                <input type="range" id="gravity" min="0" max="1" step="0.05" value="0.3">
+            </div>
+            <div class="control-group">
+                <label>Bounce</label>
+                <input type="range" id="bounce" min="0" max="1" step="0.05" value="0.7">
+            </div>
+            <div class="control-group">
+                <label>Friction</label>
+                <input type="range" id="friction" min="0.9" max="1" step="0.005" value="0.99">
+            </div>
+            <button id="attractMode">Attract</button>
+            <button id="repelMode">Repel</button>
+            <button id="clearBtn">Clear</button>
+            <button id="spawnBtn">Spawn 50</button>
+        </div>
+    </div>
+
+    <canvas id="canvas"></canvas>
+
+    <div class="mode-indicator" id="modeIndicator">ATTRACT MODE</div>
+
+    <div class="info">
+        Click & drag to spawn particles<br>
+        Hold mouse to attract/repel<br>
+        Scroll to change force strength
+    </div>
+
+    <div class="stats">
+        <div>Particles: <span id="particleCount">0</span></div>
+        <div>FPS: <span id="fps">60</span></div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+
+        let width, height;
+        let particles = [];
+        let mouse = { x: 0, y: 0, down: false };
+        let lastSpawn = 0;
+        let mode = 'attract'; // 'attract' or 'repel'
+        let forceStrength = 500;
+
+        // Settings
+        const settings = {
+            gravity: 0.3,
+            bounce: 0.7,
+            friction: 0.99
+        };
+
+        // FPS tracking
+        let frameCount = 0;
+        let lastFpsUpdate = performance.now();
+        let currentFps = 60;
+
+        const colors = [
+            '#6366f1', // indigo
+            '#8b5cf6', // violet
+            '#a855f7', // purple
+            '#d946ef', // fuchsia
+            '#ec4899', // pink
+            '#f43f5e', // rose
+            '#f97316', // orange
+            '#eab308', // yellow
+            '#22c55e', // green
+            '#14b8a6', // teal
+            '#06b6d4', // cyan
+            '#3b82f6', // blue
+        ];
+
+        function resize() {
+            width = canvas.width = window.innerWidth;
+            height = canvas.height = window.innerHeight;
+        }
+
+        class Particle {
+            constructor(x, y, vx = 0, vy = 0) {
+                this.x = x;
+                this.y = y;
+                this.vx = vx;
+                this.vy = vy;
+                this.radius = Math.random() * 8 + 4;
+                this.mass = this.radius * 0.5;
+                this.color = colors[Math.floor(Math.random() * colors.length)];
+                this.trail = [];
+                this.maxTrail = 10;
+            }
+
+            update() {
+                // Store trail
+                this.trail.push({ x: this.x, y: this.y });
+                if (this.trail.length > this.maxTrail) {
+                    this.trail.shift();
+                }
+
+                // Apply gravity
+                this.vy += settings.gravity;
+
+                // Apply friction
+                this.vx *= settings.friction;
+                this.vy *= settings.friction;
+
+                // Mouse interaction
+                if (mouse.down) {
+                    const dx = mouse.x - this.x;
+                    const dy = mouse.y - this.y;
+                    const dist = Math.sqrt(dx * dx + dy * dy);
+
+                    if (dist < 300 && dist > 1) {
+                        const force = forceStrength / (dist * dist);
+                        const ax = (dx / dist) * force;
+                        const ay = (dy / dist) * force;
+
+                        if (mode === 'attract') {
+                            this.vx += ax;
+                            this.vy += ay;
+                        } else {
+                            this.vx -= ax * 2;
+                            this.vy -= ay * 2;
+                        }
+                    }
+                }
+
+                // Update position
+                this.x += this.vx;
+                this.y += this.vy;
+
+                // Boundary collision
+                if (this.x - this.radius < 0) {
+                    this.x = this.radius;
+                    this.vx *= -settings.bounce;
+                }
+                if (this.x + this.radius > width) {
+                    this.x = width - this.radius;
+                    this.vx *= -settings.bounce;
+                }
+                if (this.y - this.radius < 0) {
+                    this.y = this.radius;
+                    this.vy *= -settings.bounce;
+                }
+                if (this.y + this.radius > height) {
+                    this.y = height - this.radius;
+                    this.vy *= -settings.bounce;
+
+                    // Extra friction on ground
+                    this.vx *= 0.95;
+                }
+            }
+
+            draw() {
+                // Draw trail
+                if (this.trail.length > 1) {
+                    ctx.beginPath();
+                    ctx.moveTo(this.trail[0].x, this.trail[0].y);
+                    for (let i = 1; i < this.trail.length; i++) {
+                        ctx.lineTo(this.trail[i].x, this.trail[i].y);
+                    }
+                    ctx.strokeStyle = this.color + '40';
+                    ctx.lineWidth = this.radius * 0.5;
+                    ctx.lineCap = 'round';
+                    ctx.stroke();
+                }
+
+                // Draw particle with glow
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+
+                // Glow
+                const gradient = ctx.createRadialGradient(
+                    this.x, this.y, 0,
+                    this.x, this.y, this.radius * 2
+                );
+                gradient.addColorStop(0, this.color);
+                gradient.addColorStop(0.5, this.color + '80');
+                gradient.addColorStop(1, this.color + '00');
+
+                ctx.fillStyle = gradient;
+                ctx.fill();
+
+                // Core
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.radius * 0.6, 0, Math.PI * 2);
+                ctx.fillStyle = '#fff';
+                ctx.fill();
+            }
+        }
+
+        function spawnParticle(x, y, vx = 0, vy = 0) {
+            if (particles.length < 500) {
+                particles.push(new Particle(x, y, vx, vy));
+            }
+        }
+
+        function spawnBurst(count = 50) {
+            const centerX = width / 2;
+            const centerY = height / 2;
+
+            for (let i = 0; i < count; i++) {
+                const angle = (Math.PI * 2 * i) / count;
+                const speed = Math.random() * 10 + 5;
+                const vx = Math.cos(angle) * speed;
+                const vy = Math.sin(angle) * speed;
+                spawnParticle(centerX, centerY, vx, vy);
+            }
+        }
+
+        function animate() {
+            // Clear with fade effect
+            ctx.fillStyle = 'rgba(10, 10, 15, 0.2)';
+            ctx.fillRect(0, 0, width, height);
+
+            // Update and draw particles
+            for (const particle of particles) {
+                particle.update();
+                particle.draw();
+            }
+
+            // Draw mouse influence area when held
+            if (mouse.down) {
+                ctx.beginPath();
+                ctx.arc(mouse.x, mouse.y, 300, 0, Math.PI * 2);
+                ctx.strokeStyle = mode === 'attract' ? 'rgba(99, 102, 241, 0.3)' : 'rgba(239, 68, 68, 0.3)';
+                ctx.lineWidth = 2;
+                ctx.stroke();
+
+                ctx.beginPath();
+                ctx.arc(mouse.x, mouse.y, 10, 0, Math.PI * 2);
+                ctx.fillStyle = mode === 'attract' ? '#6366f1' : '#ef4444';
+                ctx.fill();
+            }
+
+            // Update stats
+            frameCount++;
+            const now = performance.now();
+            if (now - lastFpsUpdate >= 1000) {
+                currentFps = frameCount;
+                frameCount = 0;
+                lastFpsUpdate = now;
+                document.getElementById('fps').textContent = currentFps;
+            }
+            document.getElementById('particleCount').textContent = particles.length;
+
+            requestAnimationFrame(animate);
+        }
+
+        // Event listeners
+        canvas.addEventListener('mousedown', (e) => {
+            mouse.down = true;
+            mouse.x = e.clientX;
+            mouse.y = e.clientY;
+        });
+
+        canvas.addEventListener('mousemove', (e) => {
+            mouse.x = e.clientX;
+            mouse.y = e.clientY;
+
+            if (mouse.down && performance.now() - lastSpawn > 50) {
+                const vx = (Math.random() - 0.5) * 10;
+                const vy = (Math.random() - 0.5) * 10 - 5;
+                spawnParticle(mouse.x, mouse.y, vx, vy);
+                lastSpawn = performance.now();
+            }
+        });
+
+        canvas.addEventListener('mouseup', () => {
+            mouse.down = false;
+        });
+
+        canvas.addEventListener('mouseleave', () => {
+            mouse.down = false;
+        });
+
+        canvas.addEventListener('wheel', (e) => {
+            e.preventDefault();
+            forceStrength = Math.max(100, Math.min(2000, forceStrength - e.deltaY));
+        });
+
+        // Control listeners
+        document.getElementById('gravity').addEventListener('input', (e) => {
+            settings.gravity = parseFloat(e.target.value);
+        });
+
+        document.getElementById('bounce').addEventListener('input', (e) => {
+            settings.bounce = parseFloat(e.target.value);
+        });
+
+        document.getElementById('friction').addEventListener('input', (e) => {
+            settings.friction = parseFloat(e.target.value);
+        });
+
+        document.getElementById('attractMode').addEventListener('click', () => {
+            mode = 'attract';
+            document.getElementById('attractMode').classList.add('active');
+            document.getElementById('repelMode').classList.remove('active');
+            showModeIndicator('ATTRACT MODE');
+        });
+
+        document.getElementById('repelMode').addEventListener('click', () => {
+            mode = 'repel';
+            document.getElementById('repelMode').classList.add('active');
+            document.getElementById('attractMode').classList.remove('active');
+            showModeIndicator('REPEL MODE');
+        });
+
+        document.getElementById('clearBtn').addEventListener('click', () => {
+            particles = [];
+        });
+
+        document.getElementById('spawnBtn').addEventListener('click', () => {
+            spawnBurst(50);
+        });
+
+        function showModeIndicator(text) {
+            const indicator = document.getElementById('modeIndicator');
+            indicator.textContent = text;
+            indicator.classList.add('show');
+            setTimeout(() => indicator.classList.remove('show'), 1500);
+        }
+
+        // Initialize
+        resize();
+        window.addEventListener('resize', resize);
+        document.getElementById('attractMode').classList.add('active');
+
+        // Start with some particles
+        spawnBurst(30);
+
+        animate();
+    </script>
+</body>
+</html>
